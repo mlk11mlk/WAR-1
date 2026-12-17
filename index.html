@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS VANGUARD: SKY BREACH — لعبة طيران حربي 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- HUD العسكري -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-panel">
+        <div class="hud-label">الطور النشط</div>
+        <div id="hud-mode" class="hud-value accent">COMBAT MISSION</div>
+        <div id="hud-objective" class="hud-sub">اسقط 6 مقاتلات معادية</div>
+      </div>
+
+      <div class="hud-center-reticle">
+        <div class="reticle-ring"></div>
+        <div class="reticle-cross"></div>
+        <div id="lock-indicator" class="lock-text">NO LOCK</div>
+      </div>
+
+      <div class="hud-panel text-left">
+        <div class="hud-label">النقاط / الموجة</div>
+        <div id="hud-score" class="hud-value">0000</div>
+        <div id="hud-wave" class="hud-sub">موجة 1 • متبقي: 0</div>
+      </div>
+    </div>
+
+    <!-- مؤشر قمرة القيادة عند تفعيل كاميرا الكوكبيت -->
+    <div id="cockpit-overlay" class="cockpit-frame hidden">
+      <div class="cockpit-bar">
+        <span>COCKPIT VIEW</span>
+        <span id="cockpit-mach">MACH 1.2</span>
+        <span id="cockpit-aoa">AOA 2.4°</span>
+      </div>
+    </div>
+
+    <!-- تنبيهات جوية -->
+    <div id="alert-banner" class="alert-banner hidden">تحذير: اقتراب من سطح البحر أو الجبال!</div>
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- لوحة العدادات السفلية -->
+    <div class="hud-bottom">
+      <div class="telemetry-box">
+        <div class="stat-row">
+          <span>السرعة (KT)</span>
+          <strong id="hud-speed">450</strong>
+        </div>
+        <div class="stat-row">
+          <span>الارتفاع (FT)</span>
+          <strong id="hud-alt">1200</strong>
+        </div>
+        <div class="stat-row">
+          <span>الكاميرا [C]</span>
+          <strong id="hud-cam">خلف الطائرة</strong>
+        </div>
+      </div>
+
+      <div class="vitals-box">
+        <div class="meter-group">
+          <div class="meter-label">
+            <span>سلامة الهيكل (HULL)</span>
+            <span id="hud-hp-text">100%</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-hp-bar" class="meter-fill hp-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div class="meter-group">
+          <div class="meter-label">
+            <span>طاقة التوربين / الدفع (THRUST)</span>
+            <span id="hud-thrust-text">65%</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-thrust-bar" class="meter-fill thrust-fill" style="width: 65%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="weapons-box">
+        <div class="weapon-chip active">
+          <span>مدفع رشاش [SPACE / LMB]</span>
+          <strong id="hud-cannon">READY</strong>
+        </div>
+        <div class="weapon-chip">
+          <span>صواريخ موجهة [F / RMB]</span>
+          <strong id="hud-missiles">6</strong>
+        </div>
+        <div class="controls-hint">
+          W/S: غطس/صعود • A/D: ميل • Q/E: انعراج • Shift/Ctrl: دفع • [P / ESC]: إيقاف
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- القائمة الرئيسية -->
+  <section id="main-menu" class="overlay screen active">
+    <div class="hero-card">
+      <div class="badge">INDIE FLIGHT SIMULATOR • THREE.JS / WEBGL</div>
+      <h1 class="game-title">AEGIS VANGUARD</h1>
+      <p class="game-subtitle">SKY BREACH — سيادة السماء في أرخبيل إيجيس العسكري</p>
+      <p class="game-desc">
+        قد مقاتلات اعتراضية وتفوق جوي فوق جزر بركانية وقمم جبلية وممرات بحرية استراتيجية. استخدم المدفع الرشاش والصواريخ الموجهة، بدّل بين الكاميرات، وواجه أسراباً ذكية في ثلاثة أطوار لعب متكاملة.
+      </p>
+      <div class="menu-actions">
+        <button id="btn-go-hangar" class="btn primary">بدء التجهيز واختيار المهمة</button>
+        <button id="btn-quick-start" class="btn secondary">إقلاع سريع (مهمة قتالية)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- شاشة اختيار الطائرة والمهمة -->
+  <section id="hangar-screen" class="overlay screen">
+    <div class="hangar-container">
+      <div class="hangar-header">
+        <h2>غرفة العمليات والحظيرة الجوية</h2>
+        <button id="btn-back-menu" class="btn ghost">العودة للقائمة</button>
+      </div>
+
+      <div class="hangar-grid">
+        <div class="selection-column">
+          <h3>1. اختر الطائرة المقاتلة</h3>
+          <div id="aircraft-cards" class="cards-list"></div>
+
+          <h3>2. اختر طور اللعب</h3>
+          <div id="mode-cards" class="cards-list"></div>
+        </div>
+
+        <div class="briefing-column">
+          <h3>إيجاز العمليات والمواصفات</h3>
+          <div id="briefing-card" class="briefing-card"></div>
+          <button id="btn-launch-mission" class="btn primary full-width">إقلاع نحو منطقة العمليات ✈️</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- شاشة الإيقاف المؤقت -->
+  <section id="pause-screen" class="overlay screen">
+    <div class="modal-card">
+      <h2>توقف مؤقت للمهمة</h2>
+      <p>الطائرة في وضع تحليق مستقر فوق سماء إيجيس.</p>
+      <div class="menu-actions">
+        <button id="btn-resume" class="btn primary">استئناف الطيران</button>
+        <button id="btn-restart" class="btn secondary">إعادة المهمة</button>
+        <button id="btn-exit-hangar" class="btn ghost">تغيير الطائرة / الطور</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- شاشة نهاية المهمة / التقييم -->
+  <section id="gameover-screen" class="overlay screen">
+    <div class="modal-card">
+      <div id="result-badge" class="badge">MISSION REPORT</div>
+      <h2 id="result-title">انتهت المهمة</h2>
+      <p id="result-reason" class="game-desc"></p>
+
+      <div class="summary-stats">
+        <div><span>النقاط النهائية</span><strong id="res-score">0</strong></div>
+        <div><span>الأهداف المدمرة</span><strong id="res-kills">0</strong></div>
+        <div><span>التقييم العسكري</span><strong id="res-rank">A</strong></div>
+      </div>
+
+      <div class="menu-actions">
+        <button id="btn-play-again" class="btn primary">إعادة المحاولة</button>
+        <button id="btn-to-hangar" class="btn secondary">العودة للحظيرة</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
